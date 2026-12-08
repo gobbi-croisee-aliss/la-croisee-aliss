@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>La Croisée d'Aliss - Suivi des chantiers</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --navy: #202a36;
+      --orange: #f28c28;
+      --paper: #f4f6f8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: #202a36;
+      font: 16px Arial, sans-serif;
+    }
+    header {
+      background: var(--navy);
+      color: white;
+      padding: 20px;
+      border-bottom: 5px solid var(--orange);
+    }
+    header h1 { margin: 0; font-size: 23px; }
+    header p { margin-bottom: 0; }
+    main { max-width: 1000px; margin: 20px auto; padding: 0 14px; }
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 10px #16202a12;
+    }
+    h2 { font-size: 19px; margin-top: 0; }
+    label {
+      display: block;
+      font-weight: bold;
+      margin: 12px 0 5px;
+      font-size: 14px;
+    }
+    input, textarea {
+      width: 100%;
+      padding: 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font: inherit;
+    }
+    textarea { min-height: 75px; }
+    button {
+      background: var(--orange);
+      color: #202a36;
+      border: 0;
+      border-radius: 8px;
+      padding: 11px 15px;
+      margin-top: 12px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .secondary { background: #e8edf2; }
+    .danger { background: #fee2e2; color: #991b1b; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .hidden { display: none; }
+    .muted { color: #667085; font-size: 13px; }
+    .job {
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 14px;
+      margin-top: 10px;
+    }
+    .job h3 { margin-top: 0; }
+    .job p { font-size: 14px; }
+    .topline {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    @media(max-width: 650px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>LA CROISÉE D’ALISS</h1>
+  <p>Suivi des chantiers - Menuiseries</p>
+</header>
+
+<main>
+
+  <section class="card" id="loginCard">
+    <h2>Connexion</h2>
+    <p class="muted">Connectez-vous avec votre adresse e-mail et votre mot de passe.</p>
+
+    <label>Adresse e-mail</label>
+    <input id="email" type="email">
+
+    <label>Mot de passe</label>
+    <input id="password" type="password">
+
+    <button id="loginBtn">Se connecter</button>
+    <button class="secondary" id="signupBtn">Créer un compte</button>
+
+    <p id="loginStatus" class="muted"></p>
+  </section>
+
+  <section id="app" class="hidden">
+
+    <section class="card">
+      <div class="topline">
+        <h2>Nouveau chantier</h2>
+        <button class="secondary" id="logoutBtn">Se déconnecter</button>
+      </div>
+
+      <form id="jobForm">
+        <div class="grid">
+          <div>
+            <label>Nom du client *</label>
+            <input id="client" required>
+          </div>
+
+          <div>
+            <label>Adresse du chantier</label>
+            <input id="address">
+          </div>
+
+          <div>
+            <label>Produits à poser</label>
+            <input id="products" placeholder="Fenêtres, porte d'entrée...">
+          </div>
+
+          <div>
+            <label>Date prévue de pose</label>
+            <input id="date" type="date">
+          </div>
+
+          <div>
+            <label>Colis commandés</label>
+            <input id="ordered" type="number" min="0" value="0">
+          </div>
+
+          <div>
+            <label>Colis reçus</label>
+            <input id="received" type="number" min="0" value="0">
+          </div>
+
+          <div>
+            <label>Salarié responsable</label>
+            <input id="assigned">
+          </div>
+        </div>
+
+        <label>Notes</label>
+        <textarea id="notes"></textarea>
+
+        <button type="submit">Enregistrer le chantier</button>
+        <p id="formStatus" class="muted"></p>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="topline">
+        <h2>Chantiers enregistrés</h2>
+        <button class="secondary" id="refreshBtn">Actualiser</button>
+      </div>
+      <div id="jobs">Chargement...</div>
+    </section>
+
+    <section class="card">
+      <h2>Avis Google</h2>
+      <p class="muted">Lien à envoyer au client après la pose.</p>
+      <a href="https://maps.app.goo.gl/vgL2AxrAceCovni86?g_st=ic" target="_blank">
+        Ouvrir la page d'avis Google
+      </a>
+    </section>
+
+  </section>
+
+  <p id="status"></p>
+</main>
+
+<script>
+  // REMPLACEZ CES DEUX VALEURS PAR VOS INFORMATIONS SUPABASE
+  const SUPABASE_URL = "COLLEZ_ICI_VOTRE_PROJECT_URL";
+  const SUPABASE_KEY = "COLLEZ_ICI_VOTRE_PUBLISHABLE_KEY";
+
+  let db = null;
+
+  const $ = id => document.getElementById(id);
+
+  function show(id, visible) {
+    $(id).classList.toggle("hidden", !visible);
+  }
+
+  function configReady() {
+    return SUPABASE_URL.startsWith("https://") &&
+      !SUPABASE_URL.includes("COLLEZ_ICI") &&
+      SUPABASE_KEY &&
+      !SUPABASE_KEY.includes("COLLEZ_ICI");
+  }
+
+  if (!configReady()) {
+    $("status").textContent =
+      "Configuration à terminer : ajoutez votre URL Supabase et votre clé Publishable dans le code.";
+  } else {
+    db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    db.auth.getSession().then(({ data }) => {
+      setSignedIn(!!data.session);
+    });
+
+    db.auth.onAuthStateChange((_event, session) => {
+      setSignedIn(!!session);
+    });
+  }
+
+  function setSignedIn(connected) {
+    show("loginCard", !connected);
+    show("app", connected);
+    if (connected) loadJobs();
+  }
+
+  $("loginBtn").addEventListener("click", async () => {
+    if (!db) return;
+
+    $("loginStatus").textContent = "Connexion en cours...";
+
+    const { error } = await db.auth.signInWithPassword({
+      email: $("email").value.trim(),
+      password: $("password").value
+    });
+
+    $("loginStatus").textContent =
+      error ? error.message : "Connexion réussie.";
+  });
+
+  $("signupBtn").addEventListener("click", async () => {
+    if (!db) return;
+
+    $("loginStatus").textContent = "Création du compte...";
+
+    const { error } = await db.auth.signUp({
+      email: $("email").value.trim(),
+      password: $("password").value
+    });
+
+    $("loginStatus").textContent = error
+      ? error.message
+      : "Compte créé. Vérifiez vos e-mails si une confirmation est demandée.";
+  });
+
+  $("logoutBtn").addEventListener("click", async () => {
+    if (db) await db.auth.signOut();
+  });
+
+  $("refreshBtn").addEventListener("click", loadJobs);
+
+  $("jobForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!db) return;
+
+    $("formStatus").textContent = "Enregistrement en cours...";
+
+    const { data: { user } } = await db.auth.getUser();
+
+    const chantier = {
+      client_name: $("client").value.trim(),
+      client_address: $("address").value.trim(),
+      products: $("products").value.trim(),
+      planned_installation_date: $("date").value || null,
+      packages_ordered: Number($("ordered").value || 0),
+      packages_received: Number($("received").value || 0),
+      assigned_to: $("assigned").value.trim(),
+      notes: $("notes").value.trim(),
+      created_by: user ? user.id : null
+    };
+
+    const { error } = await db.from("chantiers").insert(chantier);
+
+    if (error) {
+      $("formStatus").textContent = "Erreur : " + error.message;
+      return;
+    }
+
+    $("jobForm").reset();
+    $("ordered").value = 0;
+    $("received").value = 0;
+    $("formStatus").textContent = "Chantier enregistré.";
+
+    loadJobs();
+  });
+
+  async function loadJobs() {
+    if (!db) return;
+
+    $("jobs").textContent = "Chargement...";
+
+    const { data, error } = await db
+      .from("chantiers")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      $("jobs").textContent =
+        "Impossible de charger les chantiers : " + error.message;
+      return;
+    }
+
+    if (!data || data.length === 0) {
+      $("jobs").textContent = "Aucun chantier pour le moment.";
+      return;
+    }
+
+    $("jobs").innerHTML = "";
+
+    data.forEach(job => {
+      const div = document.createElement("article");
+      div.className = "job";
+
+      const title = document.createElement("h3");
+      title.textContent = job.client_name || "Client sans nom";
+
+      const details = document.createElement("div");
+
+      const lines = [
+        ["Adresse", job.client_address],
+        ["Produits", job.products],
+        ["Date prévue", job.planned_installation_date],
+        ["Colis", `${job.packages_received ?? 0} reçus / ${job.packages_ordered ?? 0} commandés`],
+        ["Responsable", job.assigned_to],
+        ["Notes", job.notes]
+      ];
+
+      lines.forEach(([label, value]) => {
+        if (value) {
+          const p = document.createElement("p");
+          p.textContent = label + " : " + value;
+          details.appendChild(p);
+        }
+      });
+
+      const del = document.createElement("button");
+      del.className = "danger";
+      del.textContent = "Supprimer";
+
+      del.addEventListener("click", async () => {
+        if (!confirm("Supprimer ce chantier ?")) return;
+
+        const { error } = await db
+          .from("chantiers")
+          .delete()
+          .eq("id", job.id);
+
+        if (error) {
+          alert("Erreur : " + error.message);
+        } else {
+          loadJobs();
+        }
+      });
+
+      div.append(title, details, del);
+      $("jobs").appendChild(div);
+    });
+  }
+</script>
+
+</body>
+</html>
