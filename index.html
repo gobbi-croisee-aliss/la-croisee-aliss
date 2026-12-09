@@ -376,7 +376,17 @@ const STATUSES = [
     if (db) await db.auth.signOut();
   });
   $("refreshBtn").addEventListener("click", loadJobs);
+$("jobSearch").addEventListener("input", loadJobs);
 
+$("archiveToggle").addEventListener("click", () => {
+  archiveMode = !archiveMode;
+
+  $("archiveToggle").textContent = archiveMode
+    ? "Voir les chantiers actifs"
+    : "Voir les archives";
+
+  loadJobs();
+});
   $("jobForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!db) return;
