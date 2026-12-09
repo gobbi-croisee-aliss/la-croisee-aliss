@@ -330,46 +330,7 @@ $("printSignature").addEventListener("click", () => {
       img.src = job.signature_data;
     }
   });
-}const canvas = $("signatureCanvas");
-const ctx = canvas.getContext("2d");
-
-function resizeCanvas() {
-  const rect = canvas.getBoundingClientRect();
-  const ratio = window.devicePixelRatio || 1;
-  canvas.width = rect.width * ratio;
-  canvas.height = rect.height * ratio;
-  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-  ctx.lineWidth = 2;
-  ctx.lineCap = "round";
-  ctx.strokeStyle = "#111";
-}
-
-function getPos(e) {
-  const rect = canvas.getBoundingClientRect();
-  return {
-    x: e.clientX - rect.left,
-    y: e.clientY - rect.top
-  };
-}
-
-canvas.addEventListener("pointerdown", e => {
-  canvas.setPointerCapture(e.pointerId);
-  drawing = true;
-  const p = getPos(e);
-  ctx.beginPath();
-  ctx.moveTo(p.x, p.y);
-});
-
-canvas.addEventListener("pointermove", e => {
-  if (!drawing) return;
-  const p = getPos(e);
-  ctx.lineTo(p.x, p.y);
-  ctx.stroke();
-  hasInk = true;
-});
-
-canvas.addEventListener("pointerup", () => drawing = false);
-canvas.addEventListener("pointercancel", () => drawing = false);<script>
+}<script>
   // REMPLACEZ CES DEUX VALEURS PAR VOS INFORMATIONS SUPABASE
   const SUPABASE_URL = "https://ygpynvqgwcgikztfjnox.supabase.co";
   const SUPABASE_KEY = "sb_publishable_i-WD5SO5XhYjv-_6Tout4Q_Ynpt6VwR";
