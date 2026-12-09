@@ -281,58 +281,192 @@ const STATUSES = [
     printWindow.onload = () => printWindow.print();
   });
 
-  async function loadJobs() {
-    if (!db) return;
-    $("jobs").textContent = "Chargement...";
-    const { data, error } = await db.from("chantiers").select("*").order("created_at", { ascending: false });
-    if (error) {
-      $("jobs").textContent = "Impossible de charger les chantiers : " + error.message;
-      return;
-    }
-    if (!data || data.length === 0) {
-      $("jobs").textContent = "Aucun chantier pour le moment.";
-      return;
-    }
-    $("jobs").innerHTML = "";
-    data.forEach((job) => {
-      const article = document.createElement("article");
-      article.className = "job";
-      const title = document.createElement("h3");
-      title.textContent = job.client_name || "Client sans nom";
-      const details = document.createElement("div");
-      const lines = [
-        ["Adresse", job.client_address],
-        ["Produits", job.products],
-        ["Date prévue", job.planned_installation_date],
-        ["Colis", `${job.packages_received ?? 0} reçus / ${job.packages_ordered ?? 0} commandés`],
-        ["Responsable", job.assigned_to],
-        ["Notes", job.notes]
-      ];
-      lines.forEach(([label, value]) => {
-        if (value) {
-          const paragraph = document.createElement("p");
-          paragraph.textContent = label + " : " + value;
-          details.appendChild(paragraph);
-        }
-      });
-      const attest = document.createElement("button");
-      attest.textContent = job.completion_signed ? "Voir l'attestation" : "Faire signer";
-      attest.addEventListener("click", () => openSignature(job));
+ async function loadJobs() {
+  if (!db) return;
 
-      const del = document.createElement("button");
-      del.className = "danger";
-      del.textContent = "Supprimer";
-      del.addEventListener("click", async () => {
-        if (!confirm("Supprimer ce chantier ?")) return;
-        const { error: deleteError } = await db.from("chantiers").delete().eq("id", job.id);
-        if (deleteError) alert("Erreur : " + deleteError.message);
-        else loadJobs();
-      });
-      article.append(title, details, attest, del);
-      $("jobs").appendChild(article);
-    });
+  $("jobs").textContent = "Chargement...";
+
+  const { data, error } = await db
+    .from("chantiers")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    $("jobs").textContent = "Impossible de charger les chantiers : " + error.message;
+    return;
   }
 
+  const jobs = data || [];
+
+  // Comptage de tous les chantiers
+  const counts = {};
+  STATUSES.forEach(status => {
+    counts[status] = jobs.filter(job =>
+      (job.statut || "À planifier") === status
+    ).length;
+  });
+
+  $("jobCounts").textContent =
+    `À planifier : ${counts["À planifier"]} · ` +
+    `En attente de colis : ${counts["En attente de colis"]} · ` +
+    `Prêts à poser : ${counts["Prêts à poser"]} · ` +
+    `En cours : ${counts["En cours"]} · ` +
+    `Terminés : ${counts["Terminé"]}`;
+
+  // Recherche par nom de client
+  const search = $("jobSearch").value.trim().toLowerCase();
+
+  // Affichage des chantiers actifs ou des archives
+  const filteredJobs = jobs.filter(job => {
+    const status = job.statut || "À planifier";
+    const isArchive = status === "Terminé";
+    const matchesArchive = archiveMode ? isArchive : !isArchive;
+    const matchesSearch = (job.client_name || "")
+      .toLowerCase()
+      .includes(search);
+
+    return matchesArchive && matchesSearch;
+  });
+
+  $("jobs").innerHTML = "";
+
+  if (filteredJobs.length === 0) {
+    $("jobs").textContent = archiveMode
+      ? "Aucun chantier dans les archives."
+      : "Aucun chantier actif correspondant.";
+    return;
+  }
+
+  // Création d'une fiche chantier
+  function createJobCard(job) {
+    const article = document.createElement("article");
+    article.className = "job";
+
+    const title = document.createElement("h3");
+    title.textContent = job.client_name || "Client sans nom";
+
+    const details = document.createElement("div");
+
+    const lines = [
+      ["Adresse", job.client_address],
+      ["Produits", job.products],
+      ["Date prévue", job.planned_installation_date],
+      ["Colis", `${job.packages_received ?? 0} reçus / ${job.packages_ordered ?? 0} commandés`],
+      ["Responsable", job.assigned_to],
+      ["Notes", job.notes]
+    ];
+
+    lines.forEach(([label, value]) => {
+      if (value) {
+        const paragraph = document.createElement("p");
+        paragraph.textContent = label + " : " + value;
+        details.appendChild(paragraph);
+      }
+    });
+
+    // Choix du statut
+    const statusLabel = document.createElement("label");
+    statusLabel.textContent = "Statut du chantier";
+
+    const statusSelect = document.createElement("select");
+    const currentStatus = job.statut || "À planifier";
+
+    STATUSES.forEach(status => {
+      const option = document.createElement("option");
+      option.value = status;
+      option.textContent = status;
+      statusSelect.appendChild(option);
+    });
+
+    statusSelect.value = currentStatus;
+
+    statusSelect.addEventListener("change", async () => {
+      const newStatus = statusSelect.value;
+
+      const { error } = await db
+        .from("chantiers")
+        .update({ statut: newStatus })
+        .eq("id", job.id);
+
+      if (error) {
+        alert("Erreur lors du changement de statut : " + error.message);
+        statusSelect.value = currentStatus;
+        return;
+      }
+
+      await loadJobs();
+    });
+
+    // Attestation et signature
+    const attest = document.createElement("button");
+    attest.textContent = job.completion_signed
+      ? "Voir l'attestation"
+      : "Faire signer";
+    attest.addEventListener("click", () => openSignature(job));
+
+    // Suppression
+    const del = document.createElement("button");
+    del.className = "danger";
+    del.textContent = "Supprimer";
+
+    del.addEventListener("click", async () => {
+      if (!confirm("Supprimer ce chantier ?")) return;
+
+      const { error: deleteError } = await db
+        .from("chantiers")
+        .delete()
+        .eq("id", job.id);
+
+      if (deleteError) {
+        alert("Erreur : " + deleteError.message);
+      } else {
+        await loadJobs();
+      }
+    });
+
+    article.append(
+      title,
+      details,
+      statusLabel,
+      statusSelect,
+      document.createElement("br"),
+      attest,
+      del
+    );
+
+    return article;
+  }
+
+  // Affichage des archives
+  if (archiveMode) {
+    const heading = document.createElement("h3");
+    heading.textContent = "Archives – Chantiers terminés";
+    $("jobs").appendChild(heading);
+
+    filteredJobs.forEach(job => {
+      $("jobs").appendChild(createJobCard(job));
+    });
+
+    return;
+  }
+
+  // Classement des chantiers actifs par statut
+  STATUSES.filter(status => status !== "Terminé").forEach(status => {
+    const groupJobs = filteredJobs.filter(
+      job => (job.statut || "À planifier") === status
+    );
+
+    if (groupJobs.length === 0) return;
+
+    const heading = document.createElement("h3");
+    heading.textContent = `${status} (${groupJobs.length})`;
+    $("jobs").appendChild(heading);
+
+    groupJobs.forEach(job => {
+      $("jobs").appendChild(createJobCard(job));
+    });
+  });
+}
   if (!supabaseConfigured) {
     $("status").textContent = "Configuration à terminer : ajoutez votre URL Supabase et votre clé Publishable dans le code.";
   } else {
