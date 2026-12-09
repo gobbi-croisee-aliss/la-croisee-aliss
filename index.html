@@ -347,7 +347,70 @@ $("printSignature").addEventListener("click", () => {
 
   w.document.close();
   w.onload = () => w.print();
-});<script>
+});function openSignature(job) {
+  currentJob = job;
+
+  $("signatureClient").textContent =
+    "Client : " + job.client_name +
+    " — Adresse : " + (job.client_address || "non renseignée");
+
+  $("signatureStatus").textContent = "";
+  show("signatureModal", true);
+
+  requestAnimationFrame(() => {
+    resizeCanvas();
+    ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+    hasInk = false;
+
+    if (job.signature_data) {
+      const img = new Image();
+      img.onload = () => {
+        ctx.drawImage(img, 0, 0, canvas.clientWidth, canvas.clientHeight);
+        hasInk = true;
+      };
+      img.src = job.signature_data;
+    }
+  });
+}const canvas = $("signatureCanvas");
+const ctx = canvas.getContext("2d");
+
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = rect.width * ratio;
+  canvas.height = rect.height * ratio;
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.lineWidth = 2;
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#111";
+}
+
+function getPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: e.clientX - rect.left,
+    y: e.clientY - rect.top
+  };
+}
+
+canvas.addEventListener("pointerdown", e => {
+  canvas.setPointerCapture(e.pointerId);
+  drawing = true;
+  const p = getPos(e);
+  ctx.beginPath();
+  ctx.moveTo(p.x, p.y);
+});
+
+canvas.addEventListener("pointermove", e => {
+  if (!drawing) return;
+  const p = getPos(e);
+  ctx.lineTo(p.x, p.y);
+  ctx.stroke();
+  hasInk = true;
+});
+
+canvas.addEventListener("pointerup", () => drawing = false);
+canvas.addEventListener("pointercancel", () => drawing = false);<script>
   // REMPLACEZ CES DEUX VALEURS PAR VOS INFORMATIONS SUPABASE
   const SUPABASE_URL = "https://ygpynvqgwcgikztfjnox.supabase.co";
   const SUPABASE_KEY = "sb_publishable_i-WD5SO5XhYjv-_6Tout4Q_Ynpt6VwR";
@@ -537,7 +600,157 @@ div.append(title, details, attest, del);
       $("jobs").appendChild(div);
     });
   }
+let currentJob = null;
+let drawing = false;
+let hasInk = false;
+let canvas = null;
+let ctx = null;
+
+function openSignature(job) {
+  currentJob = job;
+
+  $("signatureClient").textContent =
+    "Client : " + job.client_name +
+    " — Adresse : " + (job.client_address || "non renseignée");
+
+  $("signatureStatus").textContent = "";
+  show("signatureModal", true);
+
+  requestAnimationFrame(() => {
+    const rect = canvas.getBoundingClientRect();
+    const ratio = window.devicePixelRatio || 1;
+
+    canvas.width = rect.width * ratio;
+    canvas.height = rect.height * ratio;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "#111";
+    ctx.clearRect(0, 0, rect.width, rect.height);
+    hasInk = false;
+
+    if (job.signature_data) {
+      const img = new Image();
+      img.onload = () => {
+        ctx.drawImage(img, 0, 0, rect.width, rect.height);
+        hasInk = true;
+      };
+      img.src = job.signature_data;
+    }
+  });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  canvas = $("signatureCanvas");
+  ctx = canvas.getContext("2d");
+
+  function position(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  canvas.addEventListener("pointerdown", e => {
+    canvas.setPointerCapture(e.pointerId);
+    drawing = true;
+    const p = position(e);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+  });
+
+  canvas.addEventListener("pointermove", e => {
+    if (!drawing) return;
+    const p = position(e);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    hasInk = true;
+  });
+
+  canvas.addEventListener("pointerup", () => drawing = false);
+  canvas.addEventListener("pointercancel", () => drawing = false);
+
+  $("clearSignature").addEventListener("click", () => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    hasInk = false;
+  });
+
+  $("closeSignature").addEventListener("click", () => {
+    show("signatureModal", false);
+  });
+
+  $("saveSignature").addEventListener("click", async () => {
+    if (!currentJob || !hasInk) {
+      $("signatureStatus").textContent = "Veuillez signer avant d'enregistrer.";
+      return;
+    }
+
+    const signature = canvas.toDataURL("image/png");
+    const signedAt = new Date().toISOString();
+
+    const { error } = await db.from("chantiers").update({
+      completion_signed: true,
+      signature_data: signature,
+      signed_at: signedAt
+    }).eq("id", currentJob.id);
+
+    if (error) {
+      $("signatureStatus").textContent = "Erreur : " + error.message;
+      return;
+    }
+
+    currentJob.signature_data = signature;
+    currentJob.completion_signed = true;
+    currentJob.signed_at = signedAt;
+    $("signatureStatus").textContent = "Attestation enregistrée !";
+    await loadJobs();
+  });
+
+  $("printSignature").addEventListener("click", () => {
+    if (!currentJob || !currentJob.completion_signed) {
+      $("signatureStatus").textContent = "Enregistrez d'abord la signature.";
+      return;
+    }
+
+    const w = window.open("", "_blank");
+    if (!w) {
+      $("signatureStatus").textContent = "Autorisez les fenêtres pop-up.";
+      return;
+    }
+
+    const safe = value => String(value || "").replace(/[&<>"']/g, c => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;",
+      '"': "&quot;", "'": "&#39;"
+    })[c]);
+
+    w.document.write(`
+      <h1>Attestation de fin de chantier</h1>
+      <h2>La Croisée d'Aliss</h2>
+      <p>Client : ${safe(currentJob.client_name)}</p>
+      <p>Adresse : ${safe(currentJob.client_address)}</p>
+      <p>Travaux : ${safe(currentJob.products)}</p>
+      <p>Je confirme que les travaux prévus ont été réalisés.</p>
+      <p>Signé le : ${new Date(currentJob.signed_at).toLocaleString("fr-FR")}</p>
+      <p>Signature du client :</p>
+      <img src="${currentJob.signature_data}" style="max-width:400px">
+    `);
+
+    w.document.close();
+    w.onload = () => w.print();
+  });
+});
 </script>
 
-</body>
+<section id="signatureModal" class="card hidden">
+  <h2>Attestation de fin de chantier</h2>
+  <p id="signatureClient"></p>
+  <p>Je confirme que les travaux prévus ont été réalisés.</p>
+  <label>Signature du client :</label>
+  <canvas id="signatureCanvas" style="width:100%;height:220px;border:2px solid #202a36;border-radius:8px;touch-action:none"></canvas>
+  <p>Signez avec votre doigt ou votre souris dans le cadre.</p>
+  <button type="button" id="clearSignature">Effacer la signature</button>
+  <button type="button" id="saveSignature">Enregistrer l'attestation</button>
+  <button type="button" id="printSignature">Imprimer l'attestation</button>
+  <button type="button" id="closeSignature">Fermer</button>
+  <p id="signatureStatus"></p>
+</section>
+    </body>
 </html>
