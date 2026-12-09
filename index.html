@@ -131,6 +131,15 @@
     !SUPABASE_KEY.includes("COLLEZ_ICI");
 
   let db = null;
+  let archiveMode = false;
+
+const STATUSES = [
+  "À planifier",
+  "En attente de colis",
+  "Prêts à poser",
+  "En cours",
+  "Terminé"
+];
   let currentJob = null;
   let canvas = $("signatureCanvas");
   let ctx = canvas.getContext("2d");
