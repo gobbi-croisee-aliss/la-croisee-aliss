@@ -1,611 +1,218 @@
-<!doctype html>
+.<!doctype html>
 <html lang="fr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>La Croisée d'Aliss - Suivi des chantiers</title>
+  <title>La Croisée d'Aliss – Suivi des chantiers</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    :root {
-      --navy: #202a36;
-      --orange: #f28c28;
-      --paper: #f4f6f8;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: var(--paper);
-      color: #202a36;
-      font: 16px Arial, sans-serif;
-    }
-    header {
-      background: var(--navy);
-      color: white;
-      padding: 20px;
-      border-bottom: 5px solid var(--orange);
-    }
-    header h1 { margin: 0; font-size: 23px; }
-    header p { margin-bottom: 0; }
-    main { max-width: 1000px; margin: 20px auto; padding: 0 14px; }
-    .card {
-      background: white;
-      border-radius: 12px;
-      padding: 18px;
-      margin-bottom: 16px;
-      box-shadow: 0 2px 10px #16202a12;
-    }
-    h2 { font-size: 19px; margin-top: 0; }
-    label {
-      display: block;
-      font-weight: bold;
-      margin: 12px 0 5px;
-      font-size: 14px;
-    }
-    input, textarea {
-      width: 100%;
-      padding: 11px;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      font: inherit;
-    }
-    textarea { min-height: 75px; }
-    button {
-      background: var(--orange);
-      color: #202a36;
-      border: 0;
-      border-radius: 8px;
-      padding: 11px 15px;
-      margin-top: 12px;
-      font-weight: bold;
-      cursor: pointer;
-    }
-    .secondary { background: #e8edf2; }
-    .danger { background: #fee2e2; color: #991b1b; }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-    }
-    .hidden { display: none; }
-    .muted { color: #667085; font-size: 13px; }
-    .job {
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 14px;
-      margin-top: 10px;
-    }
-    .job h3 { margin-top: 0; }
-    .job p { font-size: 14px; }
-    .topline {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-    @media(max-width: 650px) {
-      .grid { grid-template-columns: 1fr; }
-    }
+    :root { --navy:#202a36; --orange:#f28c28; --paper:#f4f6f8; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--paper); color:var(--navy); font:16px Arial,sans-serif; }
+    header { background:var(--navy); color:white; padding:20px; border-bottom:5px solid var(--orange); }
+    header h1 { margin:0; font-size:23px; }
+    header p { margin-bottom:0; }
+    main { max-width:1000px; margin:20px auto; padding:0 14px; }
+    .card { background:white; border-radius:12px; padding:18px; margin-bottom:16px; box-shadow:0 2px 10px #16202a12; }
+    h2 { font-size:19px; margin-top:0; }
+    label { display:block; font-weight:bold; margin:12px 0 5px; font-size:14px; }
+    input, textarea { width:100%; padding:11px; border:1px solid #cbd5e1; border-radius:8px; font:inherit; }
+    textarea { min-height:75px; }
+    button { background:var(--orange); color:var(--navy); border:0; border-radius:8px; padding:11px 15px; margin:12px 8px 0 0; font-weight:bold; cursor:pointer; }
+    .secondary { background:#e8edf2; }
+    .danger { background:#fee2e2; color:#991b1b; }
+    .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .hidden { display:none !important; }
+    .muted { color:#667085; font-size:13px; }
+    .job { border:1px solid #e2e8f0; border-radius:10px; padding:14px; margin-top:10px; background:white; }
+    .job h3 { margin-top:0; }
+    .job p { font-size:14px; }
+    .topline { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
+    #signatureCanvas { display:block; width:100%; height:220px; border:2px solid var(--navy); border-radius:8px; touch-action:none; background:white; }
+    @media(max-width:650px) { .grid { grid-template-columns:1fr; } }
   </style>
 </head>
 <body>
-
 <header>
   <h1>LA CROISÉE D’ALISS</h1>
-  <p>Suivi des chantiers - Menuiseries</p>
+  <p>Suivi des chantiers – Menuiseries</p>
 </header>
 
-<section id="signatureModal" class="card hidden">
-  <h2>Attestation de fin de chantier</h2>
-  <p id="signatureClient"></p>
-  <p>Je confirme que les travaux prévus ont été réalisés.</p>
-
-  <label>Signature du client :</label>
-  <canvas id="signatureCanvas"
-    style="width:100%;height:220px;border:2px solid #202a36;border-radius:8px;touch-action:none">
-  </canvas>
-
-  <p class="muted">Signez avec votre doigt ou votre souris dans le cadre.</p>
-
-  <button type="button" id="clearSignature" class="secondary">Effacer la signature</button>
-  <button type="button" id="saveSignature">Enregistrer l'attestation</button>
-  <button type="button" id="printSignature" class="secondary">Imprimer l'attestation</button>
-  <button type="button" id="closeSignature" class="secondary">Fermer</button>
-
-  <p id="signatureStatus"></p>
-</section><main>
-
-  <section class="card" id="loginCard">
+<main>
+  <section id="loginCard" class="card">
     <h2>Connexion</h2>
-    <p class="muted">Connectez-vous avec votre adresse e-mail et votre mot de passe.</p>
-
-    <label>Adresse e-mail</label>
-    <input id="email" type="email">
-
-    <label>Mot de passe</label>
-    <input id="password" type="password">
-
-    <button id="loginBtn">Se connecter</button>
-    <button class="secondary" id="signupBtn">Créer un compte</button>
-
-    <p id="loginStatus" class="muted"></p>
+    <p>Connectez-vous avec votre adresse e-mail et votre mot de passe.</p>
+    <label for="email">Adresse e-mail</label>
+    <input id="email" type="email" autocomplete="username">
+    <label for="password">Mot de passe</label>
+    <input id="password" type="password" autocomplete="current-password">
+    <button id="loginBtn" type="button">Se connecter</button>
+    <button id="signupBtn" class="secondary" type="button">Créer un compte</button>
+    <p id="loginStatus" aria-live="polite"></p>
   </section>
 
   <section id="app" class="hidden">
-
     <section class="card">
       <div class="topline">
         <h2>Nouveau chantier</h2>
-        <button class="secondary" id="logoutBtn">Se déconnecter</button>
+        <button id="logoutBtn" class="secondary" type="button">Se déconnecter</button>
       </div>
-
       <form id="jobForm">
         <div class="grid">
-          <div>
-            <label>Nom du client *</label>
-            <input id="client" required>
-          </div>
-
-          <div>
-            <label>Adresse du chantier</label>
-            <input id="address">
-          </div>
-
-          <div>
-            <label>Produits à poser</label>
-            <input id="products" placeholder="Fenêtres, porte d'entrée...">
-          </div>
-
-          <div>
-            <label>Date prévue de pose</label>
-            <input id="date" type="date">
-          </div>
-
-          <div>
-            <label>Colis commandés</label>
-            <input id="ordered" type="number" min="0" value="0">
-          </div>
-
-          <div>
-            <label>Colis reçus</label>
-            <input id="received" type="number" min="0" value="0">
-          </div>
-
-          <div>
-            <label>Salarié responsable</label>
-            <input id="assigned">
-          </div>
+          <div><label for="client">Nom du client *</label><input id="client" required></div>
+          <div><label for="address">Adresse du chantier</label><input id="address"></div>
+          <div><label for="products">Produits à poser</label><input id="products" placeholder="Fenêtres, porte d'entrée..."></div>
+          <div><label for="date">Date prévue de pose</label><input id="date" type="date"></div>
+          <div><label for="ordered">Colis commandés</label><input id="ordered" type="number" min="0" value="0"></div>
+          <div><label for="received">Colis reçus</label><input id="received" type="number" min="0" value="0"></div>
+          <div><label for="assigned">Salarié responsable</label><input id="assigned"></div>
         </div>
-
-        <label>Notes</label>
+        <label for="notes">Notes</label>
         <textarea id="notes"></textarea>
-
         <button type="submit">Enregistrer le chantier</button>
-        <p id="formStatus" class="muted"></p>
+        <p id="formStatus" aria-live="polite"></p>
       </form>
     </section>
 
     <section class="card">
       <div class="topline">
         <h2>Chantiers enregistrés</h2>
-        <button class="secondary" id="refreshBtn">Actualiser</button>
+        <button id="refreshBtn" class="secondary" type="button">Actualiser</button>
       </div>
       <div id="jobs">Chargement...</div>
     </section>
 
     <section class="card">
       <h2>Avis Google</h2>
-      <p class="muted">Lien à envoyer au client après la pose.</p>
-      <a href="https://maps.app.goo.gl/vgL2AxrAceCovni86?g_st=ic" target="_blank">
-        Ouvrir la page d'avis Google
-      </a>
+      <p>Lien à envoyer au client après la pose.</p>
+      <a href="https://maps.app.goo.gl/vgL2AxrAceCovni86?g_st=ic" target="_blank" rel="noopener">Ouvrir la page d'avis Google</a>
     </section>
-
   </section>
 
-  <p id="status"></p>
+  <section id="signatureModal" class="card hidden">
+    <h2>Attestation de fin de chantier</h2>
+    <p id="signatureClient"></p>
+    <p>Je confirme que les travaux prévus ont été réalisés.</p>
+    <label for="signatureCanvas">Signature du client :</label>
+    <canvas id="signatureCanvas"></canvas>
+    <p class="muted">Signez avec votre doigt ou votre souris dans le cadre.</p>
+    <button type="button" id="clearSignature" class="secondary">Effacer la signature</button>
+    <button type="button" id="saveSignature">Enregistrer l'attestation</button>
+    <button type="button" id="printSignature" class="secondary">Imprimer l'attestation</button>
+    <button type="button" id="closeSignature" class="secondary">Fermer</button>
+    <p id="signatureStatus" aria-live="polite"></p>
+  </section>
+  <p id="status" aria-live="polite"></p>
 </main>
 
-unction openSignature(job) {
-  currentJob = job;
-
-  $("signatureClient").textContent =
-    `Client : ${job.client_name} — Adresse : ${job.client_address || "non renseignée"}`;
-
-  $("signatureStatus").textContent = "";
-  show("signatureModal", true);
-
-  requestAnimationFrame(() => {
-    resizeCanvas();
-    ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
-    hasInk = false;
-
-    if (job.signature_data) {
-      const img = new Image();
-      img.onload = () => {
-        ctx.drawImage(img, 0, 0, canvas.clientWidth, canvas.clientHeight);
-        hasInk = true;
-      };
-      img.src = job.signature_data;
-    }
-  });
-
-  if (job.signed_at) {
-    $("signatureStatus").textContent =
-      "Attestation déjà signée le " +
-      new Date(job.signed_at).toLocaleString("fr-FR");
-  }
-}$("clearSignature").addEventListener("click", () => {
-  ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
-  hasInk = false;
-  $("signatureStatus").textContent = "";
-});
-
-$("closeSignature").addEventListener("click", () => {
-  show("signatureModal", false);
-});
-
-$("saveSignature").addEventListener("click", async () => {
-  if (!currentJob || !hasInk) {
-    $("signatureStatus").textContent = "Veuillez signer dans le cadre avant d'enregistrer.";
-    return;
-  }
-
-  const signature = canvas.toDataURL("image/png");
-  const signedAt = new Date().toISOString();
-
-  const { error } = await db.from("chantiers").update({
-    completion_signed: true,
-    signature_data: signature,
-    signed_at: signedAt
-  }).eq("id", currentJob.id);
-
-  if (error) {
-    $("signatureStatus").textContent = "Erreur : " + error.message;
-    return;
-  }
-
-  currentJob.signature_data = signature;
-  currentJob.completion_signed = true;
-  currentJob.signed_at = signedAt;
-
-  $("signatureStatus").textContent = "Attestation enregistrée !";
-  await loadJobs();
-});
-
-$("printSignature").addEventListener("click", () => {
-  if (!currentJob || !currentJob.completion_signed || !currentJob.signature_data) {
-    $("signatureStatus").textContent = "Enregistrez d'abord la signature.";
-    return;
-  }
-
-  const date = new Date(currentJob.signed_at).toLocaleString("fr-FR");
-  const w = window.open("", "_blank");
-
-  if (!w) {
-    $("signatureStatus").textContent = "Autorisez les fenêtres pop-up pour imprimer.";
-    return;
-  }
-
-  const safe = value => String(value || "").replace(/[&<>"']/g, c => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;",
-    '"': "&quot;", "'": "&#39;"
-  })[c]);
-
-  w.document.write(`
-    <h1>Attestation de fin de chantier</h1>
-    <p>La Croisée d'Aliss</p>
-    <p>Client : ${safe(currentJob.client_name)}</p>
-    <p>Adresse : ${safe(currentJob.client_address)}</p>
-    <p>Travaux réalisés : ${safe(currentJob.products)}</p>
-    <p>Je confirme que les travaux prévus ont été réalisés.</p>
-    <p>Signé le : ${safe(date)}</p>
-    <p>Signature du client :</p>
-    <img src="${currentJob.signature_data}" style="max-width:400px;max-height:180px">
-  `);
-
-  w.document.close();
-  w.onload = () => w.print();
-});function openSignature(job) {
-  currentJob = job;
-
-  $("signatureClient").textContent =
-    "Client : " + job.client_name +
-    " — Adresse : " + (job.client_address || "non renseignée");
-
-  $("signatureStatus").textContent = "";
-  show("signatureModal", true);
-
-  requestAnimationFrame(() => {
-    resizeCanvas();
-    ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
-    hasInk = false;
-
-    if (job.signature_data) {
-      const img = new Image();
-      img.onload = () => {
-        ctx.drawImage(img, 0, 0, canvas.clientWidth, canvas.clientHeight);
-        hasInk = true;
-      };
-      img.src = job.signature_data;
-    }
-  });
-}<script>
-  // REMPLACEZ CES DEUX VALEURS PAR VOS INFORMATIONS SUPABASE
+<script>
+  // Remplacez uniquement ces deux valeurs par celles de votre projet Supabase.
   const SUPABASE_URL = "https://ygpynvqgwcgikztfjnox.supabase.co";
   const SUPABASE_KEY = "sb_publishable_i-WD5SO5XhYjv-_6Tout4Q_Ynpt6VwR";
 
+  const $ = (id) => document.getElementById(id);
+  const supabaseConfigured =
+    SUPABASE_URL.startsWith("https://") &&
+    !SUPABASE_URL.includes("COLLEZ_ICI") &&
+    SUPABASE_KEY &&
+    !SUPABASE_KEY.includes("COLLEZ_ICI");
+
   let db = null;
-let currentJob = null;
-let drawing = false;
-let hasInk = false;
-  const $ = id => document.getElementById(id);
+  let currentJob = null;
+  let canvas = $("signatureCanvas");
+  let ctx = canvas.getContext("2d");
+  let drawing = false;
+  let hasInk = false;
 
   function show(id, visible) {
     $(id).classList.toggle("hidden", !visible);
-  }
-
-  function configReady() {
-    return SUPABASE_URL.startsWith("https://") &&
-      !SUPABASE_URL.includes("COLLEZ_ICI") &&
-      SUPABASE_KEY &&
-      !SUPABASE_KEY.includes("COLLEZ_ICI");
-  }
-
-  if (!configReady()) {
-    $("status").textContent =
-      "Configuration à terminer : ajoutez votre URL Supabase et votre clé Publishable dans le code.";
-  } else {
-    db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
-    db.auth.getSession().then(({ data }) => {
-      setSignedIn(!!data.session);
-    });
-
-    db.auth.onAuthStateChange((_event, session) => {
-      setSignedIn(!!session);
-    });
   }
 
   function setSignedIn(connected) {
     show("loginCard", !connected);
     show("app", connected);
     if (connected) loadJobs();
+    else show("signatureModal", false);
   }
 
-  $("loginBtn").addEventListener("click", async () => {
-    if (!db) return;
-
-    $("loginStatus").textContent = "Connexion en cours...";
-
-    const { error } = await db.auth.signInWithPassword({
-      email: $("email").value.trim(),
-      password: $("password").value
-    });
-
-    $("loginStatus").textContent =
-      error ? error.message : "Connexion réussie.";
-  });
-
-  $("signupBtn").addEventListener("click", async () => {
-    if (!db) return;
-
-    $("loginStatus").textContent = "Création du compte...";
-
-    const { error } = await db.auth.signUp({
-      email: $("email").value.trim(),
-      password: $("password").value
-    });
-
-    $("loginStatus").textContent = error
-      ? error.message
-      : "Compte créé. Vérifiez vos e-mails si une confirmation est demandée.";
-  });
-
-  $("logoutBtn").addEventListener("click", async () => {
-    if (db) await db.auth.signOut();
-  });
-
-  $("refreshBtn").addEventListener("click", loadJobs);
-
-  $("jobForm").addEventListener("submit", async event => {
-    event.preventDefault();
-    if (!db) return;
-
-    $("formStatus").textContent = "Enregistrement en cours...";
-
-    const { data: { user } } = await db.auth.getUser();
-
-    const chantier = {
-      client_name: $("client").value.trim(),
-      client_address: $("address").value.trim(),
-      products: $("products").value.trim(),
-      planned_installation_date: $("date").value || null,
-      packages_ordered: Number($("ordered").value || 0),
-      packages_received: Number($("received").value || 0),
-      assigned_to: $("assigned").value.trim(),
-      notes: $("notes").value.trim(),
-      created_by: user ? user.id : null
-    };
-
-    const { error } = await db.from("chantiers").insert(chantier);
-
-    if (error) {
-      $("formStatus").textContent = "Erreur : " + error.message;
-      return;
-    }
-
-    $("jobForm").reset();
-    $("ordered").value = 0;
-    $("received").value = 0;
-    $("formStatus").textContent = "Chantier enregistré.";
-
-    loadJobs();
-  });
-
-  async function loadJobs() {
-    if (!db) return;
-
-    $("jobs").textContent = "Chargement...";
-
-    const { data, error } = await db
-      .from("chantiers")
-      .select("*")
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      $("jobs").textContent =
-        "Impossible de charger les chantiers : " + error.message;
-      return;
-    }
-
-    if (!data || data.length === 0) {
-      $("jobs").textContent = "Aucun chantier pour le moment.";
-      return;
-    }
-
-    $("jobs").innerHTML = "";
-
-    data.forEach(job => {
-      const div = document.createElement("article");
-      div.className = "job";
-
-      const title = document.createElement("h3");
-      title.textContent = job.client_name || "Client sans nom";
-
-      const details = document.createElement("div");
-
-      const lines = [
-        ["Adresse", job.client_address],
-        ["Produits", job.products],
-        ["Date prévue", job.planned_installation_date],
-        ["Colis", `${job.packages_received ?? 0} reçus / ${job.packages_ordered ?? 0} commandés`],
-        ["Responsable", job.assigned_to],
-        ["Notes", job.notes]
-      ];
-
-      lines.forEach(([label, value]) => {
-        if (value) {
-          const p = document.createElement("p");
-          p.textContent = label + " : " + value;
-          details.appendChild(p);
-        }
-      });
-
-      const del = document.createElement("button");
-      del.className = "danger";
-      del.textContent = "Supprimer";
-
-      del.addEventListener("click", async () => {
-        if (!confirm("Supprimer ce chantier ?")) return;
-
-        const { error } = await db
-          .from("chantiers")
-          .delete()
-          .eq("id", job.id);
-
-        if (error) {
-          alert("Erreur : " + error.message);
-        } else {
-          loadJobs();
-        }
-      });
-
-     const attest = document.createElement("button");
-attest.textContent = job.completion_signed ? "Voir l'attestation" : "Faire signer";
-attest.addEventListener("click", () => openSignature(job));
-
-div.append(title, details, attest, del);
-
-      $("jobs").appendChild(div);
-    });
-  }
-let currentJob = null;
-let drawing = false;
-let hasInk = false;
-let canvas = null;
-let ctx = null;
-
-function openSignature(job) {
-  currentJob = job;
-
-  $("signatureClient").textContent =
-    "Client : " + job.client_name +
-    " — Adresse : " + (job.client_address || "non renseignée");
-
-  $("signatureStatus").textContent = "";
-  show("signatureModal", true);
-
-  requestAnimationFrame(() => {
+  function resizeCanvas() {
     const rect = canvas.getBoundingClientRect();
     const ratio = window.devicePixelRatio || 1;
-
-    canvas.width = rect.width * ratio;
-    canvas.height = rect.height * ratio;
+    canvas.width = Math.max(1, Math.round(rect.width * ratio));
+    canvas.height = Math.max(1, Math.round(rect.height * ratio));
+    ctx = canvas.getContext("2d");
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.lineWidth = 2;
     ctx.lineCap = "round";
+    ctx.lineJoin = "round";
     ctx.strokeStyle = "#111";
-    ctx.clearRect(0, 0, rect.width, rect.height);
-    hasInk = false;
-
-    if (job.signature_data) {
-      const img = new Image();
-      img.onload = () => {
-        ctx.drawImage(img, 0, 0, rect.width, rect.height);
-        hasInk = true;
-      };
-      img.src = job.signature_data;
-    }
-  });
-}
-
-document.addEventListener("DOMContentLoaded", () => {
-  canvas = $("signatureCanvas");
-  ctx = canvas.getContext("2d");
-
-  function position(e) {
-    const r = canvas.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
 
-  canvas.addEventListener("pointerdown", e => {
-    canvas.setPointerCapture(e.pointerId);
-    drawing = true;
-    const p = position(e);
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y);
-  });
+  function canvasPosition(event) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  }
 
-  canvas.addEventListener("pointermove", e => {
+  function openSignature(job) {
+    currentJob = job;
+    $("signatureClient").textContent =
+      "Client : " + (job.client_name || "") +
+      " — Adresse : " + (job.client_address || "non renseignée");
+    $("signatureStatus").textContent = job.signed_at
+      ? "Attestation déjà signée le " + new Date(job.signed_at).toLocaleString("fr-FR")
+      : "";
+    show("signatureModal", true);
+
+    requestAnimationFrame(() => {
+      resizeCanvas();
+      ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+      hasInk = false;
+      if (job.signature_data) {
+        const image = new Image();
+        image.onload = () => {
+          ctx.drawImage(image, 0, 0, canvas.clientWidth, canvas.clientHeight);
+          hasInk = true;
+        };
+        image.src = job.signature_data;
+      }
+    });
+  }
+
+  canvas.addEventListener("pointerdown", (event) => {
+    canvas.setPointerCapture(event.pointerId);
+    drawing = true;
+    const point = canvasPosition(event);
+    ctx.beginPath();
+    ctx.moveTo(point.x, point.y);
+  });
+  canvas.addEventListener("pointermove", (event) => {
     if (!drawing) return;
-    const p = position(e);
-    ctx.lineTo(p.x, p.y);
+    const point = canvasPosition(event);
+    ctx.lineTo(point.x, point.y);
     ctx.stroke();
     hasInk = true;
   });
-
-  canvas.addEventListener("pointerup", () => drawing = false);
-  canvas.addEventListener("pointercancel", () => drawing = false);
+  canvas.addEventListener("pointerup", () => { drawing = false; });
+  canvas.addEventListener("pointercancel", () => { drawing = false; });
 
   $("clearSignature").addEventListener("click", () => {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
     hasInk = false;
+    $("signatureStatus").textContent = "";
   });
 
-  $("closeSignature").addEventListener("click", () => {
-    show("signatureModal", false);
-  });
+  $("closeSignature").addEventListener("click", () => show("signatureModal", false));
 
   $("saveSignature").addEventListener("click", async () => {
     if (!currentJob || !hasInk) {
-      $("signatureStatus").textContent = "Veuillez signer avant d'enregistrer.";
+      $("signatureStatus").textContent = "Veuillez signer dans le cadre avant d'enregistrer.";
       return;
     }
-
     const signature = canvas.toDataURL("image/png");
     const signedAt = new Date().toISOString();
-
     const { error } = await db.from("chantiers").update({
       completion_signed: true,
       signature_data: signature,
@@ -616,7 +223,6 @@ document.addEventListener("DOMContentLoaded", () => {
       $("signatureStatus").textContent = "Erreur : " + error.message;
       return;
     }
-
     currentJob.signature_data = signature;
     currentJob.completion_signed = true;
     currentJob.signed_at = signedAt;
@@ -625,52 +231,157 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   $("printSignature").addEventListener("click", () => {
-    if (!currentJob || !currentJob.completion_signed) {
+    if (!currentJob || !currentJob.completion_signed || !currentJob.signature_data) {
       $("signatureStatus").textContent = "Enregistrez d'abord la signature.";
       return;
     }
-
-    const w = window.open("", "_blank");
-    if (!w) {
-      $("signatureStatus").textContent = "Autorisez les fenêtres pop-up.";
+    const safe = (value) => String(value || "").replace(/[&<>"']/g, (char) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[char]);
+    const date = new Date(currentJob.signed_at).toLocaleString("fr-FR");
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) {
+      $("signatureStatus").textContent = "Autorisez les fenêtres pop-up pour imprimer.";
       return;
     }
-
-    const safe = value => String(value || "").replace(/[&<>"']/g, c => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;",
-      '"': "&quot;", "'": "&#39;"
-    })[c]);
-
-    w.document.write(`
+    printWindow.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Attestation de fin de chantier</title><style>body{font:16px Arial;padding:30px}img{max-width:320px;max-height:150px;border:1px solid #aaa}</style></head><body>
       <h1>Attestation de fin de chantier</h1>
       <h2>La Croisée d'Aliss</h2>
       <p>Client : ${safe(currentJob.client_name)}</p>
       <p>Adresse : ${safe(currentJob.client_address)}</p>
-      <p>Travaux : ${safe(currentJob.products)}</p>
+      <p>Travaux réalisés : ${safe(currentJob.products)}</p>
       <p>Je confirme que les travaux prévus ont été réalisés.</p>
-      <p>Signé le : ${new Date(currentJob.signed_at).toLocaleString("fr-FR")}</p>
+      <p>Signé le : ${safe(date)}</p>
       <p>Signature du client :</p>
-      <img src="${currentJob.signature_data}" style="max-width:400px">
-    `);
-
-    w.document.close();
-    w.onload = () => w.print();
+      <img src="${currentJob.signature_data}" alt="Signature du client">
+      </body></html>`);
+    printWindow.document.close();
+    printWindow.onload = () => printWindow.print();
   });
-});
-</script>
 
-<section id="signatureModal" class="card hidden">
-  <h2>Attestation de fin de chantier</h2>
-  <p id="signatureClient"></p>
-  <p>Je confirme que les travaux prévus ont été réalisés.</p>
-  <label>Signature du client :</label>
-  <canvas id="signatureCanvas" style="width:100%;height:220px;border:2px solid #202a36;border-radius:8px;touch-action:none"></canvas>
-  <p>Signez avec votre doigt ou votre souris dans le cadre.</p>
-  <button type="button" id="clearSignature">Effacer la signature</button>
-  <button type="button" id="saveSignature">Enregistrer l'attestation</button>
-  <button type="button" id="printSignature">Imprimer l'attestation</button>
-  <button type="button" id="closeSignature">Fermer</button>
-  <p id="signatureStatus"></p>
-</section>
-    </body>
+  async function loadJobs() {
+    if (!db) return;
+    $("jobs").textContent = "Chargement...";
+    const { data, error } = await db.from("chantiers").select("*").order("created_at", { ascending: false });
+    if (error) {
+      $("jobs").textContent = "Impossible de charger les chantiers : " + error.message;
+      return;
+    }
+    if (!data || data.length === 0) {
+      $("jobs").textContent = "Aucun chantier pour le moment.";
+      return;
+    }
+    $("jobs").innerHTML = "";
+    data.forEach((job) => {
+      const article = document.createElement("article");
+      article.className = "job";
+      const title = document.createElement("h3");
+      title.textContent = job.client_name || "Client sans nom";
+      const details = document.createElement("div");
+      const lines = [
+        ["Adresse", job.client_address],
+        ["Produits", job.products],
+        ["Date prévue", job.planned_installation_date],
+        ["Colis", `${job.packages_received ?? 0} reçus / ${job.packages_ordered ?? 0} commandés`],
+        ["Responsable", job.assigned_to],
+        ["Notes", job.notes]
+      ];
+      lines.forEach(([label, value]) => {
+        if (value) {
+          const paragraph = document.createElement("p");
+          paragraph.textContent = label + " : " + value;
+          details.appendChild(paragraph);
+        }
+      });
+      const attest = document.createElement("button");
+      attest.textContent = job.completion_signed ? "Voir l'attestation" : "Faire signer";
+      attest.addEventListener("click", () => openSignature(job));
+
+      const del = document.createElement("button");
+      del.className = "danger";
+      del.textContent = "Supprimer";
+      del.addEventListener("click", async () => {
+        if (!confirm("Supprimer ce chantier ?")) return;
+        const { error: deleteError } = await db.from("chantiers").delete().eq("id", job.id);
+        if (deleteError) alert("Erreur : " + deleteError.message);
+        else loadJobs();
+      });
+      article.append(title, details, attest, del);
+      $("jobs").appendChild(article);
+    });
+  }
+
+  if (!supabaseConfigured) {
+    $("status").textContent = "Configuration à terminer : ajoutez votre URL Supabase et votre clé Publishable dans le code.";
+  } else {
+    db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    db.auth.getSession().then(({ data, error }) => {
+      if (error) $("loginStatus").textContent = error.message;
+      setSignedIn(!!data.session);
+    });
+    db.auth.onAuthStateChange((_event, session) => setSignedIn(!!session));
+  }
+
+  $("loginBtn").addEventListener("click", async () => {
+    if (!db) {
+      $("loginStatus").textContent = "Configuration Supabase manquante.";
+      return;
+    }
+    $("loginStatus").textContent = "Connexion en cours...";
+    const { error } = await db.auth.signInWithPassword({
+      email: $("email").value.trim(),
+      password: $("password").value
+    });
+    $("loginStatus").textContent = error ? error.message : "Connexion réussie.";
+  });
+
+  $("signupBtn").addEventListener("click", async () => {
+    if (!db) {
+      $("loginStatus").textContent = "Configuration Supabase manquante.";
+      return;
+    }
+    $("loginStatus").textContent = "Création du compte...";
+    const { error } = await db.auth.signUp({
+      email: $("email").value.trim(),
+      password: $("password").value
+    });
+    $("loginStatus").textContent = error
+      ? error.message
+      : "Compte créé. Vérifiez vos e-mails si une confirmation est demandée.";
+  });
+
+  $("logoutBtn").addEventListener("click", async () => {
+    if (db) await db.auth.signOut();
+  });
+  $("refreshBtn").addEventListener("click", loadJobs);
+
+  $("jobForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!db) return;
+    $("formStatus").textContent = "Enregistrement en cours...";
+    const { data: { user } } = await db.auth.getUser();
+    const chantier = {
+      client_name: $("client").value.trim(),
+      client_address: $("address").value.trim(),
+      products: $("products").value.trim()
+      planned_installation_date: $("date").value || null,
+      packages_ordered: Number($("ordered").value || 0),
+      packages_received: Number($("received").value || 0),
+      assigned_to: $("assigned").value.trim(),
+      notes: $("notes").value.trim(),
+      created_by: user ? user.id : null
+    };
+    const { error } = await db.from("chantiers").insert(chantier);
+    if (error) {
+      $("formStatus").textContent = "Erreur : " + error.message;
+      return;
+    }
+    $("jobForm").reset();
+    $("ordered").value = 0;
+    $("received").value = 0;
+    $("formStatus").textContent = "Chantier enregistré.";
+    await loadJobs();
+  });
+</script>
+</body>
 </html>
