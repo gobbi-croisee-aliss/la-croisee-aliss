@@ -79,7 +79,20 @@
         <h2>Chantiers enregistrés</h2>
         <button id="refreshBtn" class="secondary" type="button">Actualiser</button>
       </div>
-      <div id="jobs">Chargement...</div>
+      <div class="grid">
+  <div>
+    <label for="jobSearch">Rechercher un client</label>
+    <input id="jobSearch" type="search" placeholder="Nom du client...">
+  </div>
+  <div>
+    <label>Classement</label>
+    <button id="archiveToggle" class="secondary" type="button">
+      Voir les archives
+    </button>
+  </div>
+</div>
+<p id="jobCounts" class="muted"></p>
+<div id="jobs">Chargement...</div>
     </section>
 
     <section class="card">
