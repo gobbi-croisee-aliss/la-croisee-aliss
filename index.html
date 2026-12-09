@@ -360,18 +360,19 @@
     if (!db) return;
     $("formStatus").textContent = "Enregistrement en cours...";
     const { data: { user } } = await db.auth.getUser();
-    const chantier = {
-      client_name: $("client").value.trim(),
-      client_address: $("address").value.trim(),
-      products: $("products").value.trim(),
-      planned_installation_date: $("date").value || null,
-      packages_ordered: Number($("ordered").value || 0),
-      packages_received: Number($("received").value || 0),
-      assigned_to: $("assigned").value.trim(),
-      notes: $("notes").value.trim(),
-      created_by: user ? user.id : null
-    };
-    const { error } = await db.from("chantiers").insert(chantier);
+   const chantier = {
+  client_name: $("client").value.trim(),
+  client_address: $("address").value.trim(),
+  products: $("products").value.trim(),
+  planned_installation_date: $("date").value || null,
+  packages_ordered: Number($("ordered").value || 0),
+  packages_received: Number($("received").value || 0),
+  assigned_to: $("assigned").value.trim(),
+  notes: $("notes").value.trim(),
+  statut: "À planifier",
+  created_by: user ? user.id : null
+};
+ const { error } = await db.from("chantiers").insert(chantier);
     if (error) {
       $("formStatus").textContent = "Erreur : " + error.message;
       return;
