@@ -1,4 +1,4 @@
-.<!doctype html>
+<!doctype html>
 <html lang="fr">
 <head>
   <meta charset="utf-8">
@@ -16,7 +16,11 @@
     .card { background:white; border-radius:12px; padding:18px; margin-bottom:16px; box-shadow:0 2px 10px #16202a12; }
     h2 { font-size:19px; margin-top:0; }
     label { display:block; font-weight:bold; margin:12px 0 5px; font-size:14px; }
-    input, textarea { width:100%; padding:11px; border:1px solid #cbd5e1; border-radius:8px; font:inherit; }
+    input, textarea, select { width:100%; padding:11px; border:1px solid #cbd5e1; border-radius:8px; font:inherit; }
+    .product-line { border:1px solid #e2e8f0; border-radius:8px; padding:12px; margin:10px 0; }
+    .product-line .grid { margin-bottom:8px; }
+    .product-line button { margin-top:8px; }
+    .phone-entry { margin-bottom:8px; }
     textarea { min-height:75px; }
     button { background:var(--orange); color:var(--navy); border:0; border-radius:8px; padding:11px 15px; margin:12px 8px 0 0; font-weight:bold; cursor:pointer; }
     .secondary { background:#e8edf2; }
@@ -57,21 +61,68 @@
         <h2>Nouveau chantier</h2>
         <button id="logoutBtn" class="secondary" type="button">Se déconnecter</button>
       </div>
-      <form id="jobForm">
-        <div class="grid">
-          <div><label for="client">Nom du client *</label><input id="client" required></div>
-          <div><label for="address">Adresse du chantier</label><input id="address"></div>
-          <div><label for="products">Produits à poser</label><input id="products" placeholder="Fenêtres, porte d'entrée..."></div>
-          <div><label for="date">Date prévue de pose</label><input id="date" type="date"></div>
-          <div><label for="ordered">Colis commandés</label><input id="ordered" type="number" min="0" value="0"></div>
-          <div><label for="received">Colis reçus</label><input id="received" type="number" min="0" value="0"></div>
-          <div><label for="assigned">Salarié responsable</label><input id="assigned"></div>
-        </div>
-        <label for="notes">Notes</label>
-        <textarea id="notes"></textarea>
-        <button type="submit">Enregistrer le chantier</button>
-        <p id="formStatus" aria-live="polite"></p>
-      </form>
+     
+<form id="jobForm">
+  <div class="grid">
+    <div>
+      <label for="client">Nom du client *</label>
+      <input id="client" required>
+    </div>
+
+    <div>
+      <label for="address">Adresse du chantier</label>
+      <input id="address">
+    </div>
+
+    <div>
+      <label for="date">Date prévue de pose</label>
+      <input id="date" type="date">
+    </div>
+
+    <div>
+      <label for="assigned">Salarié responsable</label>
+      <input id="assigned">
+    </div>
+  </div>
+
+  <h3>Numéros de téléphone</h3>
+  <div id="phoneNumbers">
+    <div class="phone-entry">
+      <input class="phone-number" type="tel" placeholder="Numéro de téléphone">
+    </div>
+  </div>
+  <button type="button" id="addPhone" class="secondary">
+    + Ajouter un téléphone
+  </button>
+
+  <h3>Produits commandés</h3>
+  <div id="productLines">
+    <div class="product-entry">
+      <label>Nom du produit</label>
+      <input class="product-name" placeholder="Ex. Fenêtre PVC">
+
+      <label>Quantité commandée</label>
+      <input class="quantity-ordered" type="number" min="0" value="0">
+
+      <label>Quantité reçue</label>
+      <input class="quantity-received" type="number" min="0" value="0">
+
+      <label>Semaine de livraison prévue</label>
+      <input class="delivery-week" type="week">
+    </div>
+  </div>
+
+  <button type="button" id="addProduct" class="secondary">
+    + Ajouter un produit
+  </button>
+
+  <h3>Notes</h3>
+  <textarea id="notes"></textarea>
+
+  <button type="submit">Enregistrer le chantier</button>
+  <p id="formStatus" aria-live="polite"></p>
+</form>
+
     </section>
 
     <section class="card">
@@ -271,7 +322,8 @@ const STATUSES = [
       <h2>La Croisée d'Aliss</h2>
       <p>Client : ${safe(currentJob.client_name)}</p>
       <p>Adresse : ${safe(currentJob.client_address)}</p>
-      <p>Travaux réalisés : ${safe(currentJob.products)}</p>
+      <p>Travaux réalisés :</p>
+      <ul>${(currentJob.product_lines || []).map(product => `<li>${safe(product.product_name)} — ${safe(product.quantity_received)} reçu(s) / ${safe(product.quantity_ordered)} commandé(s)${product.planned_delivery_week ? ` — livraison semaine ${safe(product.planned_delivery_week)}` : ""}</li>`).join("")}</ul>
       <p>Je confirme que les travaux prévus ont été réalisés.</p>
       <p>Signé le : ${safe(date)}</p>
       <p>Signature du client :</p>
@@ -281,191 +333,277 @@ const STATUSES = [
     printWindow.onload = () => printWindow.print();
   });
 
- async function loadJobs() {
-  if (!db) return;
+   async function loadJobs() {
+    if (!db) return;
 
-  $("jobs").textContent = "Chargement...";
+    $("jobs").textContent = "Chargement...";
 
-  const { data, error } = await db
-    .from("chantiers")
-    .select("*")
-    .order("created_at", { ascending: false });
+    const { data, error } = await db
+      .from("chantiers")
+      .select("*")
+      .order("created_at", { ascending: false });
 
-  if (error) {
-    $("jobs").textContent = "Impossible de charger les chantiers : " + error.message;
-    return;
-  }
+    if (error) {
+      $("jobs").textContent = "Impossible de charger les chantiers : " + error.message;
+      return;
+    }
 
-  const jobs = data || [];
+    const jobs = data || [];
 
-  // Comptage de tous les chantiers
-  const counts = {};
-  STATUSES.forEach(status => {
-    counts[status] = jobs.filter(job =>
-      (job.statut || "À planifier") === status
-    ).length;
-  });
+    // Charger toutes les lignes de produits en une seule requête
+    if (jobs.length > 0) {
+      const { data: productData, error: productLoadError } = await db
+        .from("chantier_produits")
+        .select("*")
+        .in("chantier_id", jobs.map(job => job.id))
+        .order("sort_order", { ascending: true });
 
-  $("jobCounts").textContent =
-    `À planifier : ${counts["À planifier"]} · ` +
-    `En attente de colis : ${counts["En attente de colis"]} · ` +
-    `Prêts à poser : ${counts["Prêts à poser"]} · ` +
-    `En cours : ${counts["En cours"]} · ` +
-    `Terminés : ${counts["Terminé"]}`;
-
-  // Recherche par nom de client
-  const search = $("jobSearch").value.trim().toLowerCase();
-
-  // Affichage des chantiers actifs ou des archives
-  const filteredJobs = jobs.filter(job => {
-    const status = job.statut || "À planifier";
-    const isArchive = status === "Terminé";
-    const matchesArchive = archiveMode ? isArchive : !isArchive;
-    const matchesSearch = (job.client_name || "")
-      .toLowerCase()
-      .includes(search);
-
-    return matchesArchive && matchesSearch;
-  });
-
-  $("jobs").innerHTML = "";
-
-  if (filteredJobs.length === 0) {
-    $("jobs").textContent = archiveMode
-      ? "Aucun chantier dans les archives."
-      : "Aucun chantier actif correspondant.";
-    return;
-  }
-
-  // Création d'une fiche chantier
-  function createJobCard(job) {
-    const article = document.createElement("article");
-    article.className = "job";
-
-    const title = document.createElement("h3");
-    title.textContent = job.client_name || "Client sans nom";
-
-    const details = document.createElement("div");
-
- const lines = [
-  ["Adresse", job.client_address],
-  ["Téléphones", (job.phone_numbers || []).join(" / ")],
-  ["Date prévue", job.planned_installation_date],
-  ["Responsable", job.assigned_to],
-  ["Notes", job.notes]
-];
-
-    lines.forEach(([label, value]) => {
-      if (value) {
-        const paragraph = document.createElement("p");
-        paragraph.textContent = label + " : " + value;
-        details.appendChild(paragraph);
-      }
-    });
-
-    // Choix du statut
-    const statusLabel = document.createElement("label");
-    statusLabel.textContent = "Statut du chantier";
-
-    const statusSelect = document.createElement("select");
-    const currentStatus = job.statut || "À planifier";
-
-    STATUSES.forEach(status => {
-      const option = document.createElement("option");
-      option.value = status;
-      option.textContent = status;
-      statusSelect.appendChild(option);
-    });
-
-    statusSelect.value = currentStatus;
-
-    statusSelect.addEventListener("change", async () => {
-      const newStatus = statusSelect.value;
-
-      const { error } = await db
-        .from("chantiers")
-        .update({ statut: newStatus })
-        .eq("id", job.id);
-
-      if (error) {
-        alert("Erreur lors du changement de statut : " + error.message);
-        statusSelect.value = currentStatus;
+      if (productLoadError) {
+        $("jobs").textContent = "Impossible de charger les produits : " + productLoadError.message;
         return;
       }
 
-      await loadJobs();
+      jobs.forEach(job => {
+        job.product_lines = (productData || []).filter(product => product.chantier_id === job.id);
+      });
+    } else {
+      jobs.forEach(job => { job.product_lines = []; });
+    }
+
+    // Comptage de tous les chantiers
+    const counts = {};
+    STATUSES.forEach(status => {
+      counts[status] = jobs.filter(job =>
+        (job.statut || "À planifier") === status
+      ).length;
     });
 
-    // Attestation et signature
-    const attest = document.createElement("button");
-    attest.textContent = job.completion_signed
-      ? "Voir l'attestation"
-      : "Faire signer";
-    attest.addEventListener("click", () => openSignature(job));
+    $("jobCounts").textContent =
+      `À planifier : ${counts["À planifier"]} · ` +
+      `En attente de colis : ${counts["En attente de colis"]} · ` +
+      `Prêts à poser : ${counts["Prêts à poser"]} · ` +
+      `En cours : ${counts["En cours"]} · ` +
+      `Terminés : ${counts["Terminé"]}`;
 
-    // Suppression
-    const del = document.createElement("button");
-    del.className = "danger";
-    del.textContent = "Supprimer";
+    const search = $("jobSearch").value.trim().toLowerCase();
+    const filteredJobs = jobs.filter(job => {
+      const status = job.statut || "À planifier";
+      const isArchive = status === "Terminé";
+      const matchesArchive = archiveMode ? isArchive : !isArchive;
+      const matchesSearch = (job.client_name || "").toLowerCase().includes(search);
+      return matchesArchive && matchesSearch;
+    });
 
-    del.addEventListener("click", async () => {
-      if (!confirm("Supprimer ce chantier ?")) return;
+    $("jobs").innerHTML = "";
 
-      const { error: deleteError } = await db
-        .from("chantiers")
-        .delete()
-        .eq("id", job.id);
+    if (filteredJobs.length === 0) {
+      $("jobs").textContent = archiveMode
+        ? "Aucun chantier dans les archives."
+        : "Aucun chantier actif correspondant.";
+      return;
+    }
 
-      if (deleteError) {
-        alert("Erreur : " + deleteError.message);
-      } else {
-        await loadJobs();
+    function createJobCard(job) {
+      const article = document.createElement("article");
+      article.className = "job";
+
+      const title = document.createElement("h3");
+      title.textContent = job.client_name || "Client sans nom";
+      const details = document.createElement("div");
+
+      const phoneNumbers = Array.isArray(job.phone_numbers) ? job.phone_numbers : [];
+      const lines = [
+        ["Adresse", job.client_address],
+        ["Téléphones", phoneNumbers.join(" / ")],
+        ["Date prévue de pose", job.planned_installation_date],
+        ["Responsable", job.assigned_to],
+        ["Notes", job.notes]
+      ];
+
+      lines.forEach(([label, value]) => {
+        if (value) {
+          const paragraph = document.createElement("p");
+          paragraph.textContent = label + " : " + value;
+          details.appendChild(paragraph);
+        }
+      });
+
+      // Produits et informations de livraison modifiables
+      const productsHeading = document.createElement("h4");
+      productsHeading.textContent = "Produits et livraisons";
+      article.append(title, details, productsHeading);
+
+      const productList = document.createElement("div");
+      const productRows = job.product_lines || [];
+
+      function makeProductEditor(product = {}) {
+        const row = document.createElement("div");
+        row.className = "product-line";
+
+        const grid = document.createElement("div");
+        grid.className = "grid";
+
+        function makeField(labelText, className, type, value, placeholder = "") {
+          const wrapper = document.createElement("div");
+          const label = document.createElement("label");
+          label.textContent = labelText;
+          const input = document.createElement("input");
+          input.className = className;
+          input.type = type;
+          if (type === "number") input.min = "0";
+          input.value = value ?? (type === "number" ? 0 : "");
+          if (placeholder) input.placeholder = placeholder;
+          wrapper.append(label, input);
+          return { wrapper, input };
+        }
+
+        const name = makeField("Nom du produit", "edit-product-name", "text", product.product_name, "Ex. Fenêtre PVC");
+        const ordered = makeField("Quantité commandée", "edit-quantity-ordered", "number", product.quantity_ordered);
+        const received = makeField("Quantité reçue", "edit-quantity-received", "number", product.quantity_received);
+        const week = makeField("Semaine de livraison prévue", "edit-delivery-week", "week", product.planned_delivery_week);
+        grid.append(name.wrapper, ordered.wrapper, received.wrapper, week.wrapper);
+
+        const save = document.createElement("button");
+        save.type = "button";
+        save.textContent = "Enregistrer ce produit";
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "danger";
+        remove.textContent = "Supprimer ce produit";
+
+        save.addEventListener("click", async () => {
+          const productName = name.input.value.trim();
+          if (!productName) {
+            alert("Indique le nom du produit avant de l'enregistrer.");
+            name.input.focus();
+            return;
+          }
+          const values = {
+            product_name: productName,
+            quantity_ordered: Math.max(0, Number(ordered.input.value || 0)),
+            quantity_received: Math.max(0, Number(received.input.value || 0)),
+            planned_delivery_week: week.input.value || null,
+            chantier_id: job.id,
+            sort_order: product.sort_order ?? productRows.length
+          };
+          let result;
+          if (product.id) {
+            result = await db.from("chantier_produits").update(values).eq("id", product.id);
+          } else {
+            result = await db.from("chantier_produits").insert(values);
+          }
+          if (result.error) {
+            alert("Erreur lors de l'enregistrement du produit : " + result.error.message);
+            return;
+          }
+          await loadJobs();
+        });
+
+        remove.addEventListener("click", async () => {
+          if (!product.id) {
+            row.remove();
+            return;
+          }
+          if (!confirm("Supprimer ce produit du chantier ?")) return;
+          const { error: deleteProductError } = await db
+            .from("chantier_produits")
+            .delete()
+            .eq("id", product.id);
+          if (deleteProductError) {
+            alert("Erreur lors de la suppression : " + deleteProductError.message);
+            return;
+          }
+          await loadJobs();
+        });
+
+        row.append(grid, save, remove);
+        return row;
       }
+
+      productRows.forEach(product => productList.appendChild(makeProductEditor(product)));
+
+      // Ancien champ produits : affiché si aucun produit n'a encore été migré
+      if (productRows.length === 0 && job.products) {
+        const legacy = document.createElement("p");
+        legacy.textContent = "Ancien descriptif de produits : " + job.products;
+        productList.appendChild(legacy);
+      }
+
+      article.appendChild(productList);
+
+      const addProduct = document.createElement("button");
+      addProduct.type = "button";
+      addProduct.className = "secondary";
+      addProduct.textContent = "+ Ajouter un produit à ce chantier";
+      addProduct.addEventListener("click", () => {
+        productList.appendChild(makeProductEditor({ sort_order: productList.children.length }));
+      });
+      article.appendChild(addProduct);
+
+      // Choix du statut
+      const statusLabel = document.createElement("label");
+      statusLabel.textContent = "Statut du chantier";
+      const statusSelect = document.createElement("select");
+      const currentStatus = job.statut || "À planifier";
+      STATUSES.forEach(status => {
+        const option = document.createElement("option");
+        option.value = status;
+        option.textContent = status;
+        statusSelect.appendChild(option);
+      });
+      statusSelect.value = currentStatus;
+      statusSelect.addEventListener("change", async () => {
+        const newStatus = statusSelect.value;
+        const { error: statusError } = await db
+          .from("chantiers")
+          .update({ statut: newStatus })
+          .eq("id", job.id);
+        if (statusError) {
+          alert("Erreur lors du changement de statut : " + statusError.message);
+          statusSelect.value = currentStatus;
+          return;
+        }
+        await loadJobs();
+      });
+
+      const attest = document.createElement("button");
+      attest.type = "button";
+      attest.textContent = job.completion_signed ? "Voir l'attestation" : "Faire signer";
+      attest.addEventListener("click", () => openSignature(job));
+
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "danger";
+      del.textContent = "Supprimer";
+      del.addEventListener("click", async () => {
+        if (!confirm("Supprimer ce chantier ?")) return;
+        const { error: deleteError } = await db.from("chantiers").delete().eq("id", job.id);
+        if (deleteError) alert("Erreur : " + deleteError.message);
+        else await loadJobs();
+      });
+
+      article.append(statusLabel, statusSelect, document.createElement("br"), attest, del);
+      return article;
+    }
+
+    if (archiveMode) {
+      const heading = document.createElement("h3");
+      heading.textContent = "Archives – Chantiers terminés";
+      $("jobs").appendChild(heading);
+      filteredJobs.forEach(job => $("jobs").appendChild(createJobCard(job)));
+      return;
+    }
+
+    STATUSES.filter(status => status !== "Terminé").forEach(status => {
+      const groupJobs = filteredJobs.filter(job => (job.statut || "À planifier") === status);
+      if (groupJobs.length === 0) return;
+      const heading = document.createElement("h3");
+      heading.textContent = `${status} (${groupJobs.length})`;
+      $("jobs").appendChild(heading);
+      groupJobs.forEach(job => $("jobs").appendChild(createJobCard(job)));
     });
-
-    article.append(
-      title,
-      details,
-      statusLabel,
-      statusSelect,
-      document.createElement("br"),
-      attest,
-      del
-    );
-
-    return article;
   }
 
-  // Affichage des archives
-  if (archiveMode) {
-    const heading = document.createElement("h3");
-    heading.textContent = "Archives – Chantiers terminés";
-    $("jobs").appendChild(heading);
-
-    filteredJobs.forEach(job => {
-      $("jobs").appendChild(createJobCard(job));
-    });
-
-    return;
-  }
-
-  // Classement des chantiers actifs par statut
-  STATUSES.filter(status => status !== "Terminé").forEach(status => {
-    const groupJobs = filteredJobs.filter(
-      job => (job.statut || "À planifier") === status
-    );
-
-    if (groupJobs.length === 0) return;
-
-    const heading = document.createElement("h3");
-    heading.textContent = `${status} (${groupJobs.length})`;
-    $("jobs").appendChild(heading);
-
-    groupJobs.forEach(job => {
-      $("jobs").appendChild(createJobCard(job));
-    });
-  });
-}
   if (!supabaseConfigured) {
     $("status").textContent = "Configuration à terminer : ajoutez votre URL Supabase et votre clé Publishable dans le code.";
   } else {
@@ -520,32 +658,114 @@ $("archiveToggle").addEventListener("click", () => {
 
   loadJobs();
 });
+  // Ajouter un numéro de téléphone au formulaire
+  $("addPhone").addEventListener("click", () => {
+    const row = document.createElement("div");
+    row.className = "phone-entry";
+    const input = document.createElement("input");
+    input.className = "phone-number";
+    input.type = "tel";
+    input.placeholder = "Numéro de téléphone";
+    row.appendChild(input);
+    $("phoneNumbers").appendChild(row);
+  });
+
+  // Ajouter une ligne de produit au formulaire
+  $("addProduct").addEventListener("click", () => {
+    const row = document.createElement("div");
+    row.className = "product-entry product-line";
+    row.innerHTML = `
+      <label>Nom du produit</label>
+      <input class="product-name" placeholder="Ex. Porte d'entrée">
+      <label>Quantité commandée</label>
+      <input class="quantity-ordered" type="number" min="0" value="0">
+      <label>Quantité reçue</label>
+      <input class="quantity-received" type="number" min="0" value="0">
+      <label>Semaine de livraison prévue</label>
+      <input class="delivery-week" type="week">
+    `;
+    $("productLines").appendChild(row);
+  });
+
   $("jobForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!db) return;
+
     $("formStatus").textContent = "Enregistrement en cours...";
     const { data: { user } } = await db.auth.getUser();
-   const chantier = {
-  client_name: $("client").value.trim(),
-  client_address: $("address").value.trim(),
-  products: $("products").value.trim(),
-  planned_installation_date: $("date").value || null,
-  packages_ordered: Number($("ordered").value || 0),
-  packages_received: Number($("received").value || 0),
-  assigned_to: $("assigned").value.trim(),
-  notes: $("notes").value.trim(),
-  statut: "À planifier",
-  created_by: user ? user.id : null
-};
- const { error } = await db.from("chantiers").insert(chantier);
+
+    const phones = Array.from(document.querySelectorAll("#phoneNumbers .phone-number"))
+      .map(input => input.value.trim())
+      .filter(Boolean);
+
+    const products = Array.from(document.querySelectorAll("#productLines .product-entry"))
+      .map(row => ({
+        product_name: row.querySelector(".product-name").value.trim(),
+        quantity_ordered: Math.max(0, Number(row.querySelector(".quantity-ordered").value || 0)),
+        quantity_received: Math.max(0, Number(row.querySelector(".quantity-received").value || 0)),
+        planned_delivery_week: row.querySelector(".delivery-week").value || null
+      }))
+      .filter(product => product.product_name);
+
+    const chantier = {
+      client_name: $("client").value.trim(),
+      client_address: $("address").value.trim(),
+      phone_numbers: phones,
+      products: "",
+      planned_installation_date: $("date").value || null,
+      packages_ordered: 0,
+      packages_received: 0,
+      assigned_to: $("assigned").value.trim(),
+      notes: $("notes").value.trim(),
+      statut: "À planifier",
+      created_by: user ? user.id : null
+    };
+
+    const { data: savedJob, error } = await db
+      .from("chantiers")
+      .insert(chantier)
+      .select()
+      .single();
+
     if (error) {
       $("formStatus").textContent = "Erreur : " + error.message;
       return;
     }
+
+    if (products.length > 0) {
+      const productRows = products.map((product, index) => ({
+        ...product,
+        chantier_id: savedJob.id,
+        sort_order: index
+      }));
+      const { error: productError } = await db
+        .from("chantier_produits")
+        .insert(productRows);
+      if (productError) {
+        $("formStatus").textContent =
+          "Chantier créé, mais erreur lors de l'enregistrement des produits : " + productError.message;
+        await loadJobs();
+        return;
+      }
+    }
+
     $("jobForm").reset();
-    $("ordered").value = 0;
-    $("received").value = 0;
-    $("formStatus").textContent = "Chantier enregistré.";
+    $("phoneNumbers").innerHTML = `
+      <div class="phone-entry">
+        <input class="phone-number" type="tel" placeholder="Numéro de téléphone">
+      </div>`;
+    $("productLines").innerHTML = `
+      <div class="product-entry">
+        <label>Nom du produit</label>
+        <input class="product-name" placeholder="Ex. Fenêtre PVC">
+        <label>Quantité commandée</label>
+        <input class="quantity-ordered" type="number" min="0" value="0">
+        <label>Quantité reçue</label>
+        <input class="quantity-received" type="number" min="0" value="0">
+        <label>Semaine de livraison prévue</label>
+        <input class="delivery-week" type="week">
+      </div>`;
+    $("formStatus").textContent = "Chantier enregistré avec ses produits.";
     await loadJobs();
   });
 </script>
