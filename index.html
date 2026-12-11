@@ -347,14 +347,13 @@ const STATUSES = [
 
     const details = document.createElement("div");
 
-    const lines = [
-      ["Adresse", job.client_address],
-      ["Produits", job.products],
-      ["Date prévue", job.planned_installation_date],
-      ["Colis", `${job.packages_received ?? 0} reçus / ${job.packages_ordered ?? 0} commandés`],
-      ["Responsable", job.assigned_to],
-      ["Notes", job.notes]
-    ];
+ const lines = [
+  ["Adresse", job.client_address],
+  ["Téléphones", (job.phone_numbers || []).join(" / ")],
+  ["Date prévue", job.planned_installation_date],
+  ["Responsable", job.assigned_to],
+  ["Notes", job.notes]
+];
 
     lines.forEach(([label, value]) => {
       if (value) {
